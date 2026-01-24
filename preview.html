@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resy Carousel Preview</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #f0f0f0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+  </style>
+</head>
+<body>
+
+<style>
+  .resy-carousel-container {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+    max-width: 100%;
+    overflow: hidden;
+    background: white;
+    border-radius: 12px;
+  }
+
+  .resy-header {
+    padding: 16px;
+    text-align: center;
+    border-bottom: 1px solid #eee;
+  }
+
+  .resy-header h2 {
+    margin: 0 0 4px 0;
+    font-size: 18px;
+    color: #1A1A1A;
+  }
+
+  .resy-header p {
+    margin: 0;
+    font-size: 14px;
+    color: #666;
+  }
+
+  .resy-carousel {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    padding: 16px;
+    gap: 16px;
+    scrollbar-width: none;
+  }
+
+  .resy-carousel::-webkit-scrollbar {
+    display: none;
+  }
+
+  .resy-card {
+    flex: 0 0 280px;
+    scroll-snap-align: start;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+
+  .resy-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  }
+
+  .resy-card-image {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+    background-color: #F5F5F5;
+  }
+
+  .resy-card-content {
+    padding: 16px;
+  }
+
+  .resy-card-name {
+    margin: 0 0 4px 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: #1A1A1A;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .resy-card-details {
+    margin: 0 0 12px 0;
+    font-size: 13px;
+    color: #666;
+  }
+
+  .resy-card-cuisine {
+    font-size: 12px;
+    color: #888;
+    margin-bottom: 12px;
+  }
+
+  .resy-slots {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .resy-slot {
+    display: inline-block;
+    padding: 10px 8px;
+    min-width: 60px;
+    flex: 1 1 calc(50% - 4px);
+    max-width: calc(50% - 4px);
+    text-align: center;
+    box-sizing: border-box;
+    background-color: #FF462D;
+    color: white;
+    text-decoration: none;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    transition: background-color 0.2s, transform 0.1s;
+  }
+
+  .resy-slot:hover {
+    background-color: #e63e27;
+    transform: scale(1.02);
+  }
+
+  .resy-no-slots {
+    color: #999;
+    font-size: 13px;
+    font-style: italic;
+  }
+
+  .resy-footer {
+    padding: 12px 16px;
+    text-align: center;
+    border-top: 1px solid #eee;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .resy-footer span {
+    font-size: 12px;
+    color: #999;
+  }
+
+  .resy-logo {
+    height: 16px;
+    width: auto;
+  }
+</style>
+
+<div class="resy-carousel-container">
+  <div class="resy-header">
+    <h2>Available Restaurants</h2>
+    <p>New York • Tue, Jan 27 • Party of 2</p>
+  </div>
+  <div class="resy-carousel">
+    <div class="resy-card">
+      <img class="resy-card-image" src="https://image.resy.com/3/003/2/59213/cca4463bbfd3d8be49b8330f3464bbd61f063c75/jpg/640x360" alt="Kesté Pizza & Vino">
+      <div class="resy-card-content">
+        <h3 class="resy-card-name">Kesté Pizza & Vino</h3>
+        <p class="resy-card-details">New York • $ <span class="resy-rating">⭐ 4.7 (996)</span></p>
+        <p class="resy-card-cuisine">Italian & Pizza</p>
+        <div class="resy-slots">
+          <a href="https://resy.com/cities/ny/keste-pizza-vino?date=2026-01-27&seats=2" class="resy-slot">6:30 PM</a>
+          <a href="https://resy.com/cities/ny/keste-pizza-vino?date=2026-01-27&seats=2" class="resy-slot">7:00 PM</a>
+          <a href="https://resy.com/cities/ny/keste-pizza-vino?date=2026-01-27&seats=2" class="resy-slot">7:15 PM</a>
+          <a href="https://resy.com/cities/ny/keste-pizza-vino?date=2026-01-27&seats=2" class="resy-slot">7:30 PM</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="resy-card">
+      <img class="resy-card-image" src="https://image.resy.com/3/003/2/60351/67624664a665a015629a772f40fe2a25f4c325ba/jpg/640x360" alt="Della's">
+      <div class="resy-card-content">
+        <h3 class="resy-card-name">Della's</h3>
+        <p class="resy-card-details">Tribeca • $ <span class="resy-rating">⭐ 4.8 (535)</span></p>
+        <p class="resy-card-cuisine">Italian American</p>
+        <div class="resy-slots">
+          <a href="https://resy.com/cities/ny/dellas?date=2026-01-27&seats=2" class="resy-slot">6:30 PM</a>
+          <a href="https://resy.com/cities/ny/dellas?date=2026-01-27&seats=2" class="resy-slot">7:00 PM</a>
+          <a href="https://resy.com/cities/ny/dellas?date=2026-01-27&seats=2" class="resy-slot">7:30 PM</a>
+          <a href="https://resy.com/cities/ny/dellas?date=2026-01-27&seats=2" class="resy-slot">8:00 PM</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="resy-card">
+      <img class="resy-card-image" src="https://image.resy.com/3/003/2/59610/370c7ee09f7cabbc9261ce4124cb11a918fcadd1/jpg/640x360" alt="Felice 15 Gold">
+      <div class="resy-card-content">
+        <h3 class="resy-card-name">Felice 15 Gold</h3>
+        <p class="resy-card-details">Financial District • $ <span class="resy-rating">⭐ 4.6 (1595)</span></p>
+        <p class="resy-card-cuisine">Italian</p>
+        <div class="resy-slots">
+          <a href="https://resy.com/cities/ny/felice-15-gold?date=2026-01-27&seats=2" class="resy-slot">6:30 PM</a>
+          <a href="https://resy.com/cities/ny/felice-15-gold?date=2026-01-27&seats=2" class="resy-slot">7:00 PM</a>
+          <a href="https://resy.com/cities/ny/felice-15-gold?date=2026-01-27&seats=2" class="resy-slot">7:30 PM</a>
+          <a href="https://resy.com/cities/ny/felice-15-gold?date=2026-01-27&seats=2" class="resy-slot">8:00 PM</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="resy-card">
+      <img class="resy-card-image" src="https://image.resy.com/3/003/2/95030/08eb412a59c2ec59023527bd24d01b76487bf6cb/jpg/640x360" alt="Giardino D'oro">
+      <div class="resy-card-content">
+        <h3 class="resy-card-name">Giardino D'oro</h3>
+        <p class="resy-card-details">Financial District • $$ <span class="resy-rating">⭐ 5.0</span></p>
+        <p class="resy-card-cuisine">Italian</p>
+        <div class="resy-slots">
+          <a href="https://resy.com/cities/ny/giardino-doro?date=2026-01-27&seats=2" class="resy-slot">6:30 PM</a>
+          <a href="https://resy.com/cities/ny/giardino-doro?date=2026-01-27&seats=2" class="resy-slot">7:00 PM</a>
+          <a href="https://resy.com/cities/ny/giardino-doro?date=2026-01-27&seats=2" class="resy-slot">7:15 PM</a>
+          <a href="https://resy.com/cities/ny/giardino-doro?date=2026-01-27&seats=2" class="resy-slot">7:45 PM</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="resy-card">
+      <img class="resy-card-image" src="https://image.resy.com/3/003/2/79424/sample-image.jpg/640x360" alt="See No Evil Pizza">
+      <div class="resy-card-content">
+        <h3 class="resy-card-name">See No Evil Pizza</h3>
+        <p class="resy-card-details">Midtown • $ <span class="resy-rating">⭐ 4.5 (312)</span></p>
+        <p class="resy-card-cuisine">Pizza, Wine Bar</p>
+        <div class="resy-slots">
+          <a href="https://resy.com/cities/ny/see-no-evil-pizza?date=2026-01-27&seats=2" class="resy-slot">6:00 PM</a>
+          <a href="https://resy.com/cities/ny/see-no-evil-pizza?date=2026-01-27&seats=2" class="resy-slot">7:00 PM</a>
+          <a href="https://resy.com/cities/ny/see-no-evil-pizza?date=2026-01-27&seats=2" class="resy-slot">7:30 PM</a>
+          <a href="https://resy.com/cities/ny/see-no-evil-pizza?date=2026-01-27&seats=2" class="resy-slot">8:00 PM</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="resy-card">
+      <img class="resy-card-image" src="https://image.resy.com/3/003/2/12345/sample-image2.jpg/640x360" alt="Trattoria Roma">
+      <div class="resy-card-content">
+        <h3 class="resy-card-name">Trattoria Roma</h3>
+        <p class="resy-card-details">West Village • $$$ <span class="resy-rating">⭐ 4.9 (892)</span></p>
+        <p class="resy-card-cuisine">Italian, Fine Dining</p>
+        <div class="resy-slots">
+          <a href="https://resy.com/cities/ny/trattoria-roma?date=2026-01-27&seats=2" class="resy-slot">6:45 PM</a>
+          <a href="https://resy.com/cities/ny/trattoria-roma?date=2026-01-27&seats=2" class="resy-slot">7:00 PM</a>
+          <a href="https://resy.com/cities/ny/trattoria-roma?date=2026-01-27&seats=2" class="resy-slot">7:30 PM</a>
+          <a href="https://resy.com/cities/ny/trattoria-roma?date=2026-01-27&seats=2" class="resy-slot">8:15 PM</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="resy-footer">
+    <span>Powered by</span>
+    <svg class="resy-logo" viewBox="0 0 60 20" fill="#FF462D">
+      <text x="0" y="16" font-family="Arial, sans-serif" font-weight="bold" font-size="16">resy</text>
+    </svg>
+  </div>
+</div>
+
+</body>
+</html>

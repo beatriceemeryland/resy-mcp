@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: resy-mcp
+    runtime: node
+    buildCommand: npm install && npm run build
+    startCommand: node build/index.js
+    envVars:
+      - key: RESY_API_KEY
+        sync: false
+      - key: RESY_AUTH_TOKEN
+        sync: false
+      - key: NODE_ENV
+        value: production
