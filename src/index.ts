@@ -10,6 +10,7 @@ config({ path: join(__dirname, "..", ".env") });
 import type { Request, Response, NextFunction } from "express";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { registerTools } from "./tools/index.js";
 
 // Detect transport mode from args or environment
@@ -65,6 +66,58 @@ async function runHttpServer() {
     server: McpServer;
   }
   const sessions = new Map<string, Session>();
+
+  // SSE transport sessions (for ChatGPT compatibility)
+  interface SSESession {
+    transport: SSEServerTransport;
+    server: McpServer;
+  }
+  const sseSessions = new Map<string, SSESession>();
+
+  // SSE endpoint for ChatGPT MCP connector (GET /sse establishes connection)
+  app.get("/sse", async (req, res) => {
+    console.error("SSE connection request received");
+
+    const server = createMcpServer();
+    const transport = new SSEServerTransport("/messages", res);
+
+    // Store session
+    const sessionId = randomUUID();
+    sseSessions.set(sessionId, { transport, server });
+    console.error(`SSE session created: ${sessionId}`);
+
+    // Clean up on close
+    res.on("close", () => {
+      console.error(`SSE connection closed: ${sessionId}`);
+      sseSessions.delete(sessionId);
+    });
+
+    await server.connect(transport);
+    console.error(`SSE server connected for session: ${sessionId}`);
+  });
+
+  // Messages endpoint for SSE transport
+  app.post("/messages", async (req, res) => {
+    const sessionId = req.query.sessionId as string;
+    console.error(`POST /messages - sessionId: ${sessionId || "none"}`);
+
+    if (!sessionId || !sseSessions.has(sessionId)) {
+      console.error(`Session not found: ${sessionId}`);
+      res.status(400).json({ error: "Invalid or missing session ID" });
+      return;
+    }
+
+    const session = sseSessions.get(sessionId)!;
+    try {
+      await session.transport.handlePostMessage(req, res);
+      console.error(`Message handled for session: ${sessionId}`);
+    } catch (error) {
+      console.error("Error handling message:", error);
+      if (!res.headersSent) {
+        res.status(500).json({ error: "Internal error" });
+      }
+    }
+  });
 
   // Health check endpoint
   app.get("/health", (_req, res) => {
@@ -167,6 +220,7 @@ async function runHttpServer() {
   app.listen(PORT, () => {
     console.error(`Resy MCP server running on port ${PORT}`);
     console.error(`Health check: http://localhost:${PORT}/health`);
+    console.error(`SSE endpoint: http://localhost:${PORT}/sse`);
     console.error(`MCP endpoint: http://localhost:${PORT}/mcp`);
   });
 }
