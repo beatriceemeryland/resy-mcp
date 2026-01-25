@@ -101,10 +101,10 @@ app.post("/sse", (_req, res) => {
 });
 
 // Conditional body parsing for /messages:
-// - If JSON, let express.json handle it
-// - Otherwise, fall back to raw text
-app.use("/messages", (req, res, next) => {
-  const ct = (req.headers["content-type"] || "").toLowerCase();
+// - If JSON, let express.json handle it (req.body is an object)
+// - Otherwise, fall back to raw text (req.body is a string)
+app.use("/messages", (req, _res, next) => {
+  const ct = String(req.headers["content-type"] || "").toLowerCase();
 
   if (
     ct.includes("application/json") ||
@@ -114,7 +114,7 @@ app.use("/messages", (req, res, next) => {
     return next();
   }
 
-  return express.default.text({ type: "*/*" })(req, res, next);
+  return express.default.text({ type: "*/*" })(req, _res as any, next);
 });
 
 // Messages endpoint for SSE transport
@@ -123,38 +123,12 @@ app.post("/messages", async (req, res) => {
     console.error(`POST /messages finished: ${res.statusCode}`);
   });
 
-  res.on("close", () => {
-    console.error(
-      `POST /messages closed: status=${res.statusCode} headersSent=${res.headersSent}`
-    );
-  });
-
-  const sessionId = (req.query.sessionId as string) || "";
+  const sessionId = String(req.query.sessionId || "");
   console.error(`POST /messages - sessionId: ${sessionId || "none"}`);
   console.error(
     `Active session: ${activeSSESession?.transport.sessionId || "none"}`
   );
   console.error("Content-Type:", req.headers["content-type"] || "none");
-
-  const rawBody =
-    typeof req.body === "string"
-      ? req.body
-      : req.body != null
-      ? JSON.stringify(req.body)
-      : "";
-
-  console.error("Body preview:", rawBody.slice(0, 1000));
-
-  // IMPORTANT: ensure body is JSON before passing to MCP SDK
-  if (typeof req.body === "string") {
-    try {
-      req.body = JSON.parse(req.body);
-    } catch {
-      console.error("Invalid JSON body");
-      res.status(400).json({ error: "Invalid JSON body" });
-      return;
-    }
-  }
 
   if (!sessionId) {
     console.error("Missing sessionId query param");
@@ -168,23 +142,21 @@ app.post("/messages", async (req, res) => {
     return;
   }
 
+  // If fallback text parser ran, convert to JSON
+  let bodyForSdk: any = req.body;
+  if (typeof bodyForSdk === "string") {
+    try {
+      bodyForSdk = JSON.parse(bodyForSdk);
+    } catch {
+      console.error("Invalid JSON body");
+      res.status(400).json({ error: "Invalid JSON body" });
+      return;
+    }
+  }
+
   try {
-    console.error(
-      "Before handlePostMessage, res.statusCode:",
-      res.statusCode,
-      "headersSent:",
-      res.headersSent
-    );
-
-    await activeSSESession.transport.handlePostMessage(req, res);
-
-    console.error(
-      "After handlePostMessage, res.statusCode:",
-      res.statusCode,
-      "headersSent:",
-      res.headersSent
-    );
-
+    // IMPORTANT: pass the body to the SDK (otherwise it may try to re-read the stream and 400)
+    await activeSSESession.transport.handlePostMessage(req, res, bodyForSdk);
     console.error("Message handled");
   } catch (error) {
     console.error("Error handling message:", error);
