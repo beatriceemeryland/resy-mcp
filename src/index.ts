@@ -81,8 +81,10 @@ async function runHttpServer() {
     const server = createMcpServer();
     const transport = new SSEServerTransport("/messages", res);
 
-    // Store session
-    const sessionId = randomUUID();
+    await server.connect(transport);
+
+    // Use the transport's internal session ID
+    const sessionId = transport.sessionId;
     sseSessions.set(sessionId, { transport, server });
     console.error(`SSE session created: ${sessionId}`);
 
@@ -92,7 +94,6 @@ async function runHttpServer() {
       sseSessions.delete(sessionId);
     });
 
-    await server.connect(transport);
     console.error(`SSE server connected for session: ${sessionId}`);
   });
 
