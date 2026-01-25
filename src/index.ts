@@ -123,6 +123,12 @@ app.post("/messages", async (req, res) => {
     console.error(`POST /messages finished: ${res.statusCode}`);
   });
 
+  res.on("close", () => {
+    console.error(
+      `POST /messages closed: status=${res.statusCode} headersSent=${res.headersSent}`
+    );
+  });
+
   const sessionId = (req.query.sessionId as string) || "";
   console.error(`POST /messages - sessionId: ${sessionId || "none"}`);
   console.error(
@@ -163,7 +169,22 @@ app.post("/messages", async (req, res) => {
   }
 
   try {
+    console.error(
+      "Before handlePostMessage, res.statusCode:",
+      res.statusCode,
+      "headersSent:",
+      res.headersSent
+    );
+
     await activeSSESession.transport.handlePostMessage(req, res);
+
+    console.error(
+      "After handlePostMessage, res.statusCode:",
+      res.statusCode,
+      "headersSent:",
+      res.headersSent
+    );
+
     console.error("Message handled");
   } catch (error) {
     console.error("Error handling message:", error);
