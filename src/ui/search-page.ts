@@ -218,6 +218,17 @@ export function generateSearchPage(searchId: string): string {
       width: auto;
     }
 
+    .resy-logo-link {
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      transition: opacity 0.2s;
+    }
+
+    .resy-logo-link:hover {
+      opacity: 0.8;
+    }
+
     /* Mobile responsive */
     @media (max-width: 640px) {
       .resy-card {
@@ -360,9 +371,11 @@ export function generateSearchPage(searchId: string): string {
       return \`
         <div class="resy-footer">
           <span>Powered by</span>
-          <svg class="resy-logo" viewBox="0 0 60 20" fill="#FF462D">
-            <text x="0" y="16" font-family="Arial, sans-serif" font-weight="bold" font-size="16">resy</text>
-          </svg>
+          <a href="https://resy.com" target="_blank" rel="noopener" class="resy-logo-link">
+            <svg class="resy-logo" viewBox="0 0 60 20" fill="#FF462D">
+              <text x="0" y="16" font-family="Arial, sans-serif" font-weight="bold" font-size="16">Resy</text>
+            </svg>
+          </a>
         </div>
       \`;
     }

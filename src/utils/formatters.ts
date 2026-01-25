@@ -56,10 +56,27 @@ export function parseTimePreference(timePreference?: string): Date | null {
   return null;
 }
 
+// Extract minutes from midnight from a time string like "2026-01-27 16:00:00"
+function extractMinutesFromTimeString(timeStr: string): number {
+  // Try to extract HH:MM from the string
+  const timeMatch = timeStr.match(/(\d{2}):(\d{2})(?::\d{2})?$/);
+  if (timeMatch) {
+    const hours = parseInt(timeMatch[1], 10);
+    const minutes = parseInt(timeMatch[2], 10);
+    return hours * 60 + minutes;
+  }
+  // Fallback: try Date parsing
+  const d = new Date(timeStr);
+  if (!isNaN(d.getTime())) {
+    return d.getHours() * 60 + d.getMinutes();
+  }
+  return 0;
+}
+
 export function filterSlotsByTimePreference(
   slots: FormattedSlot[],
   timePreference?: string,
-  maxSlots: number = 2
+  maxSlots: number = 4
 ): FormattedSlot[] {
   if (slots.length === 0) {
     return [];
@@ -77,23 +94,25 @@ export function filterSlotsByTimePreference(
 
   // Sort by proximity to preferred time (comparing time of day only)
   const sortedSlots = [...slots].sort((a, b) => {
-    const timeA = new Date(a.time);
-    const timeB = new Date(b.time);
-    const minutesA = timeA.getHours() * 60 + timeA.getMinutes();
-    const minutesB = timeB.getHours() * 60 + timeB.getMinutes();
+    const minutesA = extractMinutesFromTimeString(a.time);
+    const minutesB = extractMinutesFromTimeString(b.time);
     const diffA = Math.abs(minutesA - preferredMinutes);
     const diffB = Math.abs(minutesB - preferredMinutes);
 
-    // If same difference (tie), randomize
+    // If same difference (tie), sort by time ascending
     if (diffA === diffB) {
-      return Math.random() - 0.5;
+      return minutesA - minutesB;
     }
     return diffA - diffB;
   });
 
   // Get the closest slots and re-sort chronologically for display
   const closestSlots = sortedSlots.slice(0, maxSlots);
-  closestSlots.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
+  closestSlots.sort((a, b) => {
+    const minutesA = extractMinutesFromTimeString(a.time);
+    const minutesB = extractMinutesFromTimeString(b.time);
+    return minutesA - minutesB;
+  });
 
   return closestSlots;
 }
