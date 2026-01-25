@@ -67,12 +67,8 @@ async function runHttpServer() {
   }
   const sessions = new Map<string, Session>();
 
-  // SSE transport sessions (for ChatGPT compatibility)
-  interface SSESession {
-    transport: SSEServerTransport;
-    server: McpServer;
-  }
-  const sseSessions = new Map<string, SSESession>();
+  // Single active SSE session (simplify for ChatGPT compatibility)
+  let activeSSESession: { transport: SSEServerTransport; server: McpServer } | null = null;
 
   // SSE endpoint for ChatGPT MCP connector (GET /sse establishes connection)
   app.get("/sse", async (req, res) => {
@@ -82,36 +78,35 @@ async function runHttpServer() {
     const transport = new SSEServerTransport("/messages", res);
 
     await server.connect(transport);
+    activeSSESession = { transport, server };
 
-    // Use the transport's internal session ID
-    const sessionId = transport.sessionId;
-    sseSessions.set(sessionId, { transport, server });
-    console.error(`SSE session created: ${sessionId}`);
+    console.error(`SSE session created: ${transport.sessionId}`);
 
     // Clean up on close
     res.on("close", () => {
-      console.error(`SSE connection closed: ${sessionId}`);
-      sseSessions.delete(sessionId);
+      console.error(`SSE connection closed: ${transport.sessionId}`);
+      if (activeSSESession?.transport === transport) {
+        activeSSESession = null;
+      }
     });
-
-    console.error(`SSE server connected for session: ${sessionId}`);
   });
 
-  // Messages endpoint for SSE transport
+  // Messages endpoint for SSE transport - accept any session ID if we have an active session
   app.post("/messages", async (req, res) => {
     const sessionId = req.query.sessionId as string;
     console.error(`POST /messages - sessionId: ${sessionId || "none"}`);
+    console.error(`Active session: ${activeSSESession?.transport.sessionId || "none"}`);
 
-    if (!sessionId || !sseSessions.has(sessionId)) {
-      console.error(`Session not found: ${sessionId}`);
-      res.status(400).json({ error: "Invalid or missing session ID" });
+    if (!activeSSESession) {
+      console.error("No active SSE session");
+      res.status(400).json({ error: "No active session" });
       return;
     }
 
-    const session = sseSessions.get(sessionId)!;
+    // Accept the message regardless of session ID mismatch
     try {
-      await session.transport.handlePostMessage(req, res);
-      console.error(`Message handled for session: ${sessionId}`);
+      await activeSSESession.transport.handlePostMessage(req, res);
+      console.error(`Message handled`);
     } catch (error) {
       console.error("Error handling message:", error);
       if (!res.headersSent) {
@@ -159,7 +154,14 @@ async function runHttpServer() {
     }
 
     // New session - only allow POST with initialize
-    if (req.method === "POST" && req.body?.method === "initialize") {
+    const isInitialize =
+      (req.method === "POST") &&
+      (
+        req.body?.method === "initialize" ||
+        (Array.isArray(req.body) && req.body.some((m: any) => m?.method === "initialize"))
+      );
+
+    if (isInitialize) {
       console.error("Creating new session for initialize request");
 
       const transport = new StreamableHTTPServerTransport({
