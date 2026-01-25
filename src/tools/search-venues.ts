@@ -55,15 +55,27 @@ export async function searchRestaurants(
     limit: 15,
   });
 
-  // Filter to venues with images, apply time preference to slots, and limit to requested count
-  const venuesWithFilteredSlots: VenueWithSlots[] = venues
-    .filter((v) => v?.venue && v.venue.imageUrl) // Only include venues with images
+  console.error(`Resy API returned ${venues.length} venues`);
+
+  // Log first venue for debugging
+  if (venues.length > 0) {
+    console.error(`First venue: ${venues[0]?.venue?.name}, slots: ${venues[0]?.slots?.length || 0}, hasImage: ${!!venues[0]?.venue?.imageUrl}`);
+  }
+
+  // Filter to venues with images
+  const venuesWithImages = venues.filter((v) => v?.venue && v.venue.imageUrl);
+  console.error(`After image filter: ${venuesWithImages.length} venues`);
+
+  // Apply time preference to slots
+  const venuesWithFilteredSlots: VenueWithSlots[] = venuesWithImages
     .map((v) => ({
       venue: v.venue,
       slots: filterSlotsByTimePreference(v.slots ?? [], input.time_preference, 4),
     }))
     .filter((v) => v.slots.length > 0) // Only include venues that have slots matching the time preference
     .slice(0, input.limit); // Limit to requested count (default 7)
+
+  console.error(`After time filter: ${venuesWithFilteredSlots.length} venues`);
 
   // Generate HTML carousel
   const html = generateCarouselHtml(venuesWithFilteredSlots, {
