@@ -16,16 +16,18 @@ const isStdioMode =
   process.argv.includes("--stdio") ||
   process.env.MCP_TRANSPORT === "stdio";
 
-// Create MCP server
-const server = new McpServer({
-  name: "resy-mcp",
-  version: "1.0.0",
-});
-
-// Register all tools
-registerTools(server);
+// Factory function to create a new MCP server instance
+function createMcpServer(): McpServer {
+  const server = new McpServer({
+    name: "resy-mcp",
+    version: "1.0.0",
+  });
+  registerTools(server);
+  return server;
+}
 
 async function runStdioServer() {
+  const server = createMcpServer();
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error("Resy MCP server running on stdio");
@@ -70,8 +72,8 @@ async function runHttpServer() {
   app.get("/sse", async (req, res) => {
     console.error("New SSE connection");
 
-    // Create a new transport for this connection
-    // SSEServerTransport handles all headers and SSE protocol internally
+    // Create a new MCP server and transport for this connection
+    const server = createMcpServer();
     const transport = new SSEServerTransport("/messages", res);
 
     // Store transport using its internal sessionId (sent to client in endpoint event)
@@ -86,6 +88,7 @@ async function runHttpServer() {
 
     // Connect the server to this transport - this starts the SSE stream
     await server.connect(transport);
+    console.error(`MCP server connected for session: ${transport.sessionId}`);
   });
 
   // Message posting endpoint
