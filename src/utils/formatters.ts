@@ -109,8 +109,15 @@ export function filterSlotsByTimePreference(
     return { slot, slotMinutes, diff };
   });
 
+  // Debug logging
+  if (slotsWithDiff.length > 0) {
+    console.error(`Time filter: preferred=${preferredMinutes} min (${Math.floor(preferredMinutes/60)}:${String(preferredMinutes%60).padStart(2,'0')})`);
+    console.error(`First 3 slots: ${slotsWithDiff.slice(0,3).map(s => `${s.slot.time}→${s.slotMinutes}min (diff=${s.diff})`).join(', ')}`);
+  }
+
   // First, try to get slots within the acceptable time window
   const nearbySlots = slotsWithDiff.filter(s => s.diff <= MAX_TIME_DIFFERENCE_MINUTES);
+  console.error(`Slots within ${MAX_TIME_DIFFERENCE_MINUTES} min window: ${nearbySlots.length}`);
 
   // Sort by proximity to preferred time
   nearbySlots.sort((a, b) => {
