@@ -12,6 +12,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { registerTools } from "./tools/index.js";
+import { searchStore } from "./store/search-store.js";
+import { generateSearchPage } from "./ui/search-page.js";
 
 // Detect transport mode from args or environment
 const isStdioMode =
@@ -174,6 +176,49 @@ app.post("/messages", async (req, res) => {
       version: "1.0.0",
     });
   });
+
+  // ============================================
+  // Search Results UI Routes
+  // ============================================
+
+  // API endpoint: Returns JSON search results for a given searchId
+  app.get("/api/search", (req, res) => {
+    const searchId = req.query.sid as string;
+
+    if (!searchId) {
+      res.status(400).json({ error: "Missing sid parameter" });
+      return;
+    }
+
+    const results = searchStore.get(searchId);
+
+    if (!results) {
+      res.status(404).json({ error: "Search not found or expired" });
+      return;
+    }
+
+    res.json(results);
+  });
+
+  // UI endpoint: Returns HTML page that renders the carousel
+  app.get("/ui/search", (req, res) => {
+    const searchId = req.query.sid as string;
+
+    if (!searchId) {
+      res.status(400).send("Missing search ID");
+      return;
+    }
+
+    // Generate and return the HTML page
+    // The page will fetch data from /api/search?sid=...
+    const html = generateSearchPage(searchId);
+    res.setHeader("Content-Type", "text/html");
+    res.send(html);
+  });
+
+  // ============================================
+  // MCP Protocol Routes
+  // ============================================
 
   // Handle all MCP requests (POST, GET, DELETE)
   app.all("/mcp", async (req, res) => {
