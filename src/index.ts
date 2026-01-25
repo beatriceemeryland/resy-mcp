@@ -86,27 +86,37 @@ async function runHttpServer() {
     } else if (!sessionId && req.body?.method === "initialize") {
       // New session - create transport and server
       console.error("Creating new session for initialize request");
+
+      // Generate session ID upfront
+      const newSessionId = crypto.randomUUID();
+      console.error(`Generated session ID: ${newSessionId}`);
+
       transport = new StreamableHTTPServerTransport({
-        sessionIdGenerator: () => crypto.randomUUID(),
+        sessionIdGenerator: () => newSessionId,
         onsessioninitialized: (id) => {
-          console.error(`Session initialized: ${id}`);
-          transports.set(id, transport);
+          console.error(`Session initialized callback: ${id}`);
         },
       });
 
+      // Store transport immediately with the known session ID
+      transports.set(newSessionId, transport);
+      console.error(`Stored transport for session: ${newSessionId}`);
+
       // Clean up on close
       transport.onclose = () => {
-        const id = transport.sessionId;
-        if (id) {
-          console.error(`Transport closed, removing session: ${id}`);
-          transports.delete(id);
-        }
+        console.error(`Transport closed, removing session: ${newSessionId}`);
+        transports.delete(newSessionId);
       };
 
       // Connect to MCP server
       const server = createMcpServer();
       await server.connect(transport);
       console.error("MCP server connected to transport");
+    } else if (sessionId && !transports.has(sessionId)) {
+      // Session ID provided but not found
+      console.error(`Session not found: ${sessionId}`);
+      res.status(404).json({ error: "Session not found" });
+      return;
     } else {
       // Invalid request
       console.error("Invalid request - no session and not initialize");
@@ -118,6 +128,7 @@ async function runHttpServer() {
     try {
       await transport.handleRequest(req, res);
       console.error("Request handled successfully");
+      console.error("Transport session ID after handling:", transport.sessionId);
     } catch (error) {
       console.error("Error handling request:", error);
       if (!res.headersSent) {
@@ -129,9 +140,13 @@ async function runHttpServer() {
   // Handle GET for SSE stream (optional, for server-initiated messages)
   app.get("/mcp", async (req, res) => {
     console.error("GET /mcp received");
+    console.error("GET Headers:", JSON.stringify(req.headers));
     const sessionId = req.headers["mcp-session-id"] as string | undefined;
+    console.error("Session ID from header:", sessionId);
+    console.error("Active sessions:", Array.from(transports.keys()));
 
     if (!sessionId || !transports.has(sessionId)) {
+      console.error("Invalid or missing session ID for GET");
       res.status(400).json({ error: "Invalid or missing session ID" });
       return;
     }
