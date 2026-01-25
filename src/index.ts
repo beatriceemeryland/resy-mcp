@@ -40,11 +40,17 @@ async function runHttpServer() {
 
   const app = express.default();
 
+  // Request logging
+  app.use((req, _res, next) => {
+    console.error(`${req.method} ${req.url}`);
+    next();
+  });
+
   // CORS middleware for all routes
   app.use((_req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization");
     next();
   });
 
@@ -84,21 +90,29 @@ async function runHttpServer() {
 
   // Message posting endpoint
   app.post("/messages", express.default.json(), async (req, res) => {
+    console.error("POST /messages received");
+    console.error("Query params:", req.query);
+    console.error("Body:", JSON.stringify(req.body));
+
     const sessionId = req.query.sessionId as string;
 
     if (!sessionId) {
+      console.error("No sessionId provided");
       res.status(400).json({ error: "sessionId query parameter required" });
       return;
     }
 
     const transport = transports.get(sessionId);
+    console.error("Active sessions:", Array.from(transports.keys()));
 
     if (!transport) {
+      console.error(`Session not found: ${sessionId}`);
       res.status(404).json({ error: "Session not found" });
       return;
     }
 
     try {
+      console.error("Handling message for session:", sessionId);
       await transport.handlePostMessage(req, res);
     } catch (error) {
       console.error("Error handling message:", error);
