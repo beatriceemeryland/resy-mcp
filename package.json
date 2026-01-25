@@ -11,7 +11,7 @@
     "dev": "tsc --watch"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.25.3",
+    "@modelcontextprotocol/sdk": "^1.0.0",
     "dotenv": "^17.2.3",
     "express": "^4.21.0",
     "zod": "^3.25.0"
