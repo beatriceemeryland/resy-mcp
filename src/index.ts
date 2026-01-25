@@ -49,7 +49,11 @@ async function runHttpServer() {
     next();
   });
 
-  app.use(express.default.json());
+  app.use(
+    express.default.json({
+      type: ["application/json", "application/*+json", "application/json-rpc"],
+    })
+  );
 
   // CORS middleware for all routes
   app.use((_req, res, next) => {
@@ -96,19 +100,65 @@ app.post("/sse", (_req, res) => {
   res.status(405).send("Use GET /sse");
 });
 
+// Conditional body parsing for /messages:
+// - If JSON, let express.json handle it
+// - Otherwise, fall back to raw text
+app.use("/messages", (req, res, next) => {
+  const ct = (req.headers["content-type"] || "").toLowerCase();
+
+  if (
+    ct.includes("application/json") ||
+    ct.includes("application/json-rpc") ||
+    ct.includes("+json")
+  ) {
+    return next();
+  }
+
+  return express.default.text({ type: "*/*" })(req, res, next);
+});
+
 // Messages endpoint for SSE transport
 app.post("/messages", async (req, res) => {
   res.on("finish", () => {
     console.error(`POST /messages finished: ${res.statusCode}`);
   });
 
-  const sessionId = req.query.sessionId as string;
+  const sessionId = (req.query.sessionId as string) || "";
   console.error(`POST /messages - sessionId: ${sessionId || "none"}`);
-  console.error(`Active session: ${activeSSESession?.transport.sessionId || "none"}`);
+  console.error(
+    `Active session: ${activeSSESession?.transport.sessionId || "none"}`
+  );
+  console.error("Content-Type:", req.headers["content-type"] || "none");
+
+  const rawBody =
+    typeof req.body === "string"
+      ? req.body
+      : req.body != null
+      ? JSON.stringify(req.body)
+      : "";
+
+  console.error("Body preview:", rawBody.slice(0, 1000));
+
+  // IMPORTANT: ensure body is JSON before passing to MCP SDK
+  if (typeof req.body === "string") {
+    try {
+      req.body = JSON.parse(req.body);
+    } catch {
+      console.error("Invalid JSON body");
+      res.status(400).json({ error: "Invalid JSON body" });
+      return;
+    }
+  }
+
+  if (!sessionId) {
+    console.error("Missing sessionId query param");
+    res.status(400).json({ error: "Missing sessionId" });
+    return;
+  }
 
   if (!activeSSESession) {
     console.error("No active SSE session");
-    res.status(400).json({ error: "No active session" });
+    res.status(400).json({ error: "No active SSE session" });
     return;
   }
 
@@ -134,9 +184,7 @@ app.post("/messages", async (req, res) => {
 
   // Handle all MCP requests (POST, GET, DELETE)
   app.all("/mcp", async (req, res) => {
-    const sessionId =
-      (req.headers["mcp-session-id"] as string | undefined) ||
-      (req.headers["Mcp-Session-Id"] as string | undefined);
+    const sessionId = (req.headers["mcp-session-id"] as string | undefined);
     console.error(`${req.method} /mcp - Session: ${sessionId || "none"}`);
 
     // Handle existing session
