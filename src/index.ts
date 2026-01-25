@@ -1,6 +1,7 @@
 import { config } from "dotenv";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
+import { randomUUID } from "crypto";
 
 // Load .env from project root
 const __filename = fileURLToPath(import.meta.url);
@@ -58,6 +59,13 @@ async function runHttpServer() {
 
   app.use(express.default.json());
 
+  // Session storage - transport and server per session
+  interface Session {
+    transport: InstanceType<typeof StreamableHTTPServerTransport>;
+    server: McpServer;
+  }
+  const sessions = new Map<string, Session>();
+
   // Health check endpoint
   app.get("/health", (_req, res) => {
     res.json({
@@ -67,64 +75,80 @@ async function runHttpServer() {
     });
   });
 
-  // Fully stateless MCP endpoint - each request is independent
-  app.post("/mcp", async (req, res) => {
-    console.error("POST /mcp received");
-    console.error("Body:", JSON.stringify(req.body));
+  // Handle all MCP requests (POST, GET, DELETE)
+  app.all("/mcp", async (req, res) => {
+    const sessionId = req.headers["mcp-session-id"] as string | undefined;
+    console.error(`${req.method} /mcp - Session: ${sessionId || "none"}`);
 
-    try {
-      // Create fresh transport and server for EVERY request
+    // Handle existing session
+    if (sessionId && sessions.has(sessionId)) {
+      const session = sessions.get(sessionId)!;
+      console.error(`Using existing session: ${sessionId}`);
+
+      if (req.method === "DELETE") {
+        await session.transport.close();
+        sessions.delete(sessionId);
+        res.status(200).json({ status: "session deleted" });
+        return;
+      }
+
+      try {
+        await session.transport.handleRequest(req, res);
+        console.error(`Request handled for session: ${sessionId}`);
+      } catch (error) {
+        console.error("Error handling request:", error);
+        if (!res.headersSent) {
+          res.status(500).json({ error: "Internal error" });
+        }
+      }
+      return;
+    }
+
+    // New session - only allow POST with initialize
+    if (req.method === "POST" && req.body?.method === "initialize") {
+      console.error("Creating new session for initialize request");
+
       const transport = new StreamableHTTPServerTransport({
-        sessionIdGenerator: undefined, // No sessions
-        enableJsonResponse: true,
+        sessionIdGenerator: () => randomUUID(),
       });
 
       const server = createMcpServer();
+
+      // Store session when initialized
+      transport.onclose = () => {
+        const sid = transport.sessionId;
+        if (sid && sessions.has(sid)) {
+          console.error(`Transport closed, removing session: ${sid}`);
+          sessions.delete(sid);
+        }
+      };
+
       await server.connect(transport);
-      console.error("Fresh server/transport created");
 
-      // Handle the request
-      await transport.handleRequest(req, res);
-      console.error("Request handled successfully");
-
-      // Clean up
-      await transport.close();
-      await server.close();
-    } catch (error) {
-      console.error("Error handling request:", error);
-      if (!res.headersSent) {
-        res.status(500).json({
-          jsonrpc: "2.0",
-          error: { code: -32603, message: "Internal error" },
-          id: req.body?.id || null,
-        });
+      try {
+        await transport.handleRequest(req, res);
+        // Store session after successful handling
+        if (transport.sessionId) {
+          sessions.set(transport.sessionId, { transport, server });
+          console.error(`Session created: ${transport.sessionId}`);
+        }
+      } catch (error) {
+        console.error("Error handling initialize:", error);
+        if (!res.headersSent) {
+          res.status(500).json({ error: "Internal error" });
+        }
       }
+      return;
     }
-  });
 
-  // GET endpoint - just acknowledge SSE capability
-  app.get("/mcp", (req, res) => {
-    console.error("GET /mcp - SSE request");
-
-    // Set SSE headers
-    res.setHeader("Content-Type", "text/event-stream");
-    res.setHeader("Cache-Control", "no-cache");
-    res.setHeader("Connection", "keep-alive");
-
-    // Send connected message
-    res.write(": connected\n\n");
-
-    // Keep alive with pings
-    const pingInterval = setInterval(() => {
-      if (!res.writableEnded) {
-        res.write(": ping\n\n");
-      }
-    }, 15000);
-
-    req.on("close", () => {
-      console.error("SSE stream closed");
-      clearInterval(pingInterval);
-    });
+    // Invalid request - no session and not initialize
+    console.error("Invalid request - no session");
+    if (req.method === "GET") {
+      // Return 400 for GET without session per MCP spec
+      res.status(400).json({ error: "Session required" });
+    } else {
+      res.status(400).json({ error: "Bad request - session required" });
+    }
   });
 
   // CORS preflight
