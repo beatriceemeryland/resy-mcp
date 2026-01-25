@@ -5,55 +5,66 @@ export function parseTimePreference(timePreference?: string): Date | null {
     return null;
   }
 
-  // Handle various time formats
   const normalized = timePreference.toLowerCase().trim();
+  let hours: number | null = null;
+  let minutes = 0;
 
-  // Try parsing "7pm", "7:30pm", "19:00", etc.
-  const timePatterns = [
-    /^(\d{1,2}):(\d{2})\s*(am|pm)?$/i, // 7:30pm, 19:00
-    /^(\d{1,2})\s*(am|pm)$/i, // 7pm
-    /^(\d{1,2})$/i, // 19 (24-hour)
-  ];
+  // Pattern 1: "7:30pm", "7:30 pm", "19:30"
+  const colonMatch = normalized.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
+  if (colonMatch) {
+    hours = parseInt(colonMatch[1], 10);
+    minutes = parseInt(colonMatch[2], 10);
+    const ampm = colonMatch[3]?.toLowerCase();
+    if (ampm === "pm" && hours < 12) hours += 12;
+    if (ampm === "am" && hours === 12) hours = 0;
+  }
 
-  for (const pattern of timePatterns) {
-    const match = normalized.match(pattern);
-    if (match) {
-      let hours = parseInt(match[1], 10);
-      const minutes = match[2] ? parseInt(match[2], 10) : 0;
-      const ampm = match[3]?.toLowerCase();
+  // Pattern 2: "7pm", "7 pm", "7am"
+  if (hours === null) {
+    const simpleMatch = normalized.match(/^(\d{1,2})\s*(am|pm)$/i);
+    if (simpleMatch) {
+      hours = parseInt(simpleMatch[1], 10);
+      const ampm = simpleMatch[2].toLowerCase();
+      if (ampm === "pm" && hours < 12) hours += 12;
+      if (ampm === "am" && hours === 12) hours = 0;
+    }
+  }
 
-      if (ampm === "pm" && hours < 12) {
-        hours += 12;
-      } else if (ampm === "am" && hours === 12) {
-        hours = 0;
+  // Pattern 3: "19" (24-hour)
+  if (hours === null) {
+    const hourMatch = normalized.match(/^(\d{1,2})$/);
+    if (hourMatch) {
+      hours = parseInt(hourMatch[1], 10);
+    }
+  }
+
+  // Descriptive times
+  if (hours === null) {
+    const descriptiveMap: Record<string, number> = {
+      lunch: 12,
+      noon: 12,
+      afternoon: 14,
+      "early dinner": 17,
+      dinner: 19,
+      "late dinner": 21,
+      evening: 19,
+    };
+    for (const [key, hour] of Object.entries(descriptiveMap)) {
+      if (normalized.includes(key)) {
+        hours = hour;
+        break;
       }
-
-      const date = new Date();
-      date.setHours(hours, minutes, 0, 0);
-      return date;
     }
   }
 
-  // Handle descriptive times
-  const descriptiveMap: Record<string, number> = {
-    lunch: 12,
-    noon: 12,
-    afternoon: 14,
-    "early dinner": 17,
-    dinner: 19,
-    "late dinner": 21,
-    evening: 19,
-  };
-
-  for (const [key, hour] of Object.entries(descriptiveMap)) {
-    if (normalized.includes(key)) {
-      const date = new Date();
-      date.setHours(hour, 0, 0, 0);
-      return date;
-    }
+  if (hours === null) {
+    return null;
   }
 
-  return null;
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+  console.error(`Parsed time preference "${timePreference}" → ${hours}:${String(minutes).padStart(2, '0')}`);
+  return date;
 }
 
 // Extract minutes from midnight from a time string like "2026-01-27 16:00:00"
