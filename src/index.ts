@@ -49,16 +49,16 @@ async function runHttpServer() {
     next();
   });
 
+  app.use(express.default.json());
+
   // CORS middleware for all routes
   app.use((_req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization, Mcp-Session-Id");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization, Mcp-Session-Id, mcp-session-id");
     res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id");
     next();
   });
-
-  app.use(express.default.json());
 
   // Session storage - transport and server per session
   interface Session {
@@ -67,53 +67,61 @@ async function runHttpServer() {
   }
   const sessions = new Map<string, Session>();
 
-  // Single active SSE session (simplify for ChatGPT compatibility)
-  let activeSSESession: { transport: SSEServerTransport; server: McpServer } | null = null;
+// Single active SSE session (simplify for ChatGPT compatibility)
+let activeSSESession: { transport: SSEServerTransport; server: McpServer } | null = null;
 
-  // SSE endpoint for ChatGPT MCP connector (GET /sse establishes connection)
-  app.get("/sse", async (req, res) => {
-    console.error("SSE connection request received");
+// SSE endpoint for ChatGPT MCP connector (GET /sse establishes connection)
+app.get("/sse", async (req, res) => {
+  console.error("SSE connection request received");
 
-    const server = createMcpServer();
-    const transport = new SSEServerTransport("/messages", res);
+  const server = createMcpServer();
+  const transport = new SSEServerTransport("/messages", res);
 
-    await server.connect(transport);
-    activeSSESession = { transport, server };
+  await server.connect(transport);
+  activeSSESession = { transport, server };
 
-    console.error(`SSE session created: ${transport.sessionId}`);
+  console.error(`SSE session created: ${transport.sessionId}`);
 
-    // Clean up on close
-    res.on("close", () => {
-      console.error(`SSE connection closed: ${transport.sessionId}`);
-      if (activeSSESession?.transport === transport) {
-        activeSSESession = null;
-      }
-    });
-  });
-
-  // Messages endpoint for SSE transport - accept any session ID if we have an active session
-  app.post("/messages", async (req, res) => {
-    const sessionId = req.query.sessionId as string;
-    console.error(`POST /messages - sessionId: ${sessionId || "none"}`);
-    console.error(`Active session: ${activeSSESession?.transport.sessionId || "none"}`);
-
-    if (!activeSSESession) {
-      console.error("No active SSE session");
-      res.status(400).json({ error: "No active session" });
-      return;
-    }
-
-    // Accept the message regardless of session ID mismatch
-    try {
-      await activeSSESession.transport.handlePostMessage(req, res);
-      console.error(`Message handled`);
-    } catch (error) {
-      console.error("Error handling message:", error);
-      if (!res.headersSent) {
-        res.status(500).json({ error: "Internal error" });
-      }
+  // Clean up on close
+  res.on("close", () => {
+    console.error(`SSE connection closed: ${transport.sessionId}`);
+    if (activeSSESession?.transport === transport) {
+      activeSSESession = null;
     }
   });
+});
+
+// Reject POST /sse (ChatGPT may probe; don't hang)
+app.post("/sse", (_req, res) => {
+  res.status(405).send("Use GET /sse");
+});
+
+// Messages endpoint for SSE transport
+app.post("/messages", async (req, res) => {
+  res.on("finish", () => {
+    console.error(`POST /messages finished: ${res.statusCode}`);
+  });
+
+  const sessionId = req.query.sessionId as string;
+  console.error(`POST /messages - sessionId: ${sessionId || "none"}`);
+  console.error(`Active session: ${activeSSESession?.transport.sessionId || "none"}`);
+
+  if (!activeSSESession) {
+    console.error("No active SSE session");
+    res.status(400).json({ error: "No active session" });
+    return;
+  }
+
+  try {
+    await activeSSESession.transport.handlePostMessage(req, res);
+    console.error("Message handled");
+  } catch (error) {
+    console.error("Error handling message:", error);
+    if (!res.headersSent) {
+      res.status(500).json({ error: "Internal error" });
+    }
+  }
+});
 
   // Health check endpoint
   app.get("/health", (_req, res) => {
@@ -126,7 +134,9 @@ async function runHttpServer() {
 
   // Handle all MCP requests (POST, GET, DELETE)
   app.all("/mcp", async (req, res) => {
-    const sessionId = req.headers["mcp-session-id"] as string | undefined;
+    const sessionId =
+      (req.headers["mcp-session-id"] as string | undefined) ||
+      (req.headers["Mcp-Session-Id"] as string | undefined);
     console.error(`${req.method} /mcp - Session: ${sessionId || "none"}`);
 
     // Handle existing session
