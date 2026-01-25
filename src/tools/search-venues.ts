@@ -62,6 +62,7 @@ export async function searchRestaurants(
       venue: v.venue,
       slots: filterSlotsByTimePreference(v.slots ?? [], input.time_preference, 4),
     }))
+    .filter((v) => v.slots.length > 0) // Only include venues that have slots matching the time preference
     .slice(0, input.limit); // Limit to requested count (default 7)
 
   // Generate HTML carousel

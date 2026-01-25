@@ -58,20 +58,25 @@ export function parseTimePreference(timePreference?: string): Date | null {
 
 // Extract minutes from midnight from a time string like "2026-01-27 16:00:00"
 function extractMinutesFromTimeString(timeStr: string): number {
-  // Try to extract HH:MM from the string
-  const timeMatch = timeStr.match(/(\d{2}):(\d{2})(?::\d{2})?$/);
+  // Try to extract HH:MM from the string - look for time portion after space
+  const timeMatch = timeStr.match(/\s(\d{2}):(\d{2})/);
   if (timeMatch) {
     const hours = parseInt(timeMatch[1], 10);
     const minutes = parseInt(timeMatch[2], 10);
     return hours * 60 + minutes;
   }
-  // Fallback: try Date parsing
-  const d = new Date(timeStr);
-  if (!isNaN(d.getTime())) {
-    return d.getHours() * 60 + d.getMinutes();
+  // Fallback: try matching HH:MM anywhere
+  const fallbackMatch = timeStr.match(/(\d{2}):(\d{2})/);
+  if (fallbackMatch) {
+    const hours = parseInt(fallbackMatch[1], 10);
+    const minutes = parseInt(fallbackMatch[2], 10);
+    return hours * 60 + minutes;
   }
   return 0;
 }
+
+// Maximum minutes away from preferred time to include a slot (3 hours = 180 minutes)
+const MAX_TIME_DIFFERENCE_MINUTES = 180;
 
 export function filterSlotsByTimePreference(
   slots: FormattedSlot[],
@@ -85,36 +90,43 @@ export function filterSlotsByTimePreference(
   const preferredTime = parseTimePreference(timePreference);
 
   if (!preferredTime) {
-    // No preference, return first slots
-    return slots.slice(0, maxSlots);
+    // No preference, return first slots sorted by time
+    const sorted = [...slots].sort((a, b) => {
+      const minutesA = extractMinutesFromTimeString(a.time);
+      const minutesB = extractMinutesFromTimeString(b.time);
+      return minutesA - minutesB;
+    });
+    return sorted.slice(0, maxSlots);
   }
 
   // Get preferred time as minutes from midnight for comparison
   const preferredMinutes = preferredTime.getHours() * 60 + preferredTime.getMinutes();
 
-  // Sort by proximity to preferred time (comparing time of day only)
-  const sortedSlots = [...slots].sort((a, b) => {
-    const minutesA = extractMinutesFromTimeString(a.time);
-    const minutesB = extractMinutesFromTimeString(b.time);
-    const diffA = Math.abs(minutesA - preferredMinutes);
-    const diffB = Math.abs(minutesB - preferredMinutes);
+  // Calculate difference for each slot
+  const slotsWithDiff = slots.map(slot => {
+    const slotMinutes = extractMinutesFromTimeString(slot.time);
+    const diff = Math.abs(slotMinutes - preferredMinutes);
+    return { slot, slotMinutes, diff };
+  });
 
-    // If same difference (tie), sort by time ascending
-    if (diffA === diffB) {
-      return minutesA - minutesB;
+  // First, try to get slots within the acceptable time window
+  const nearbySlots = slotsWithDiff.filter(s => s.diff <= MAX_TIME_DIFFERENCE_MINUTES);
+
+  // Sort by proximity to preferred time
+  nearbySlots.sort((a, b) => {
+    if (a.diff === b.diff) {
+      return a.slotMinutes - b.slotMinutes;
     }
-    return diffA - diffB;
+    return a.diff - b.diff;
   });
 
-  // Get the closest slots and re-sort chronologically for display
-  const closestSlots = sortedSlots.slice(0, maxSlots);
-  closestSlots.sort((a, b) => {
-    const minutesA = extractMinutesFromTimeString(a.time);
-    const minutesB = extractMinutesFromTimeString(b.time);
-    return minutesA - minutesB;
-  });
+  // Take the closest slots
+  const selectedSlots = nearbySlots.slice(0, maxSlots);
 
-  return closestSlots;
+  // Re-sort chronologically for display
+  selectedSlots.sort((a, b) => a.slotMinutes - b.slotMinutes);
+
+  return selectedSlots.map(s => s.slot);
 }
 
 export function formatDate(date: string): string {
