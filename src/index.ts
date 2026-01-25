@@ -127,6 +127,12 @@ async function runHttpServer() {
   // Handle all MCP requests (POST, GET, DELETE)
   app.all("/mcp", async (req, res) => {
     const sessionId = req.headers["mcp-session-id"] as string | undefined;
+      // ChatGPT may probe GET /mcp without a session during connector creation.
+      // Do not fail the connector on this probe.
+      if (req.method === "GET" && !sessionId) {
+        res.status(204).end();
+        return;
+      }
     console.error(`${req.method} /mcp - Session: ${sessionId || "none"}`);
 
     // Handle existing session
