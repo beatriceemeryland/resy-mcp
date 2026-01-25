@@ -28,7 +28,7 @@ export function registerTools(server: McpServer): void {
   // Register search_restaurants tool
   server.tool(
     "search_restaurants",
-    "Search for restaurants with availability on Resy. Returns a clickable link to view results in an interactive carousel, plus the raw data. The link shows restaurant cards with photos, ratings, and bookable time slots.",
+    "Search for restaurants with availability on Resy. IMPORTANT: When presenting results to the user, respond ONLY with the first text content returned (the summary message with the hyperlink). Do not include the raw JSON data in your response. The summary contains a markdown link labeled 'Resy Reservation Availability' that opens an interactive carousel with restaurant cards, photos, ratings, and bookable time slots.",
     searchRestaurantsSchema.shape,
     async (params) => {
       try {
@@ -49,9 +49,9 @@ export function registerTools(server: McpServer): void {
           0
         );
 
-        // Build a friendly message with the link
+        // Build a friendly message with the link (markdown format for ChatGPT)
         const summaryMessage = venueCount > 0
-          ? `Found ${venueCount} restaurant${venueCount !== 1 ? "s" : ""} with ${totalSlots} available time slot${totalSlots !== 1 ? "s" : ""} in ${result.data.searchLocation} for ${result.data.date}.\n\nView interactive results: ${uiUrl}`
+          ? `Found ${venueCount} restaurant${venueCount !== 1 ? "s" : ""} with ${totalSlots} available time slot${totalSlots !== 1 ? "s" : ""} in ${result.data.searchLocation} for ${result.data.date}. View interactive results: [Resy Reservation Availability](${uiUrl})`
           : `No restaurants found matching your criteria in ${result.data.searchLocation} for ${result.data.date}. Try adjusting your search.`;
 
         return {
