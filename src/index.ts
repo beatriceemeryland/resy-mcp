@@ -58,9 +58,6 @@ async function runHttpServer() {
 
   app.use(express.default.json());
 
-  // Store active transports by session ID
-  const transports = new Map<string, InstanceType<typeof StreamableHTTPServerTransport>>();
-
   // Health check endpoint
   app.get("/health", (_req, res) => {
     res.json({
@@ -70,122 +67,44 @@ async function runHttpServer() {
     });
   });
 
-  // MCP endpoint - handles POST for messages and GET for SSE stream
+  // Stateless MCP endpoint - each request gets its own transport
   app.post("/mcp", async (req, res) => {
     console.error("POST /mcp received");
-    console.error("Headers:", JSON.stringify(req.headers));
     console.error("Body:", JSON.stringify(req.body));
 
-    const sessionId = req.headers["mcp-session-id"] as string | undefined;
-    let transport: InstanceType<typeof StreamableHTTPServerTransport>;
-
-    if (sessionId && transports.has(sessionId)) {
-      // Existing session
-      transport = transports.get(sessionId)!;
-      console.error(`Using existing session: ${sessionId}`);
-    } else if (!sessionId && req.body?.method === "initialize") {
-      // New session - create transport and server
-      console.error("Creating new session for initialize request");
-
-      // Generate session ID upfront
-      const newSessionId = crypto.randomUUID();
-      console.error(`Generated session ID: ${newSessionId}`);
-
-      // Set session ID header in response
-      res.setHeader("Mcp-Session-Id", newSessionId);
-
-      transport = new StreamableHTTPServerTransport({
-        sessionIdGenerator: () => newSessionId,
+    try {
+      // Create a new transport for this request (stateless mode)
+      const transport = new StreamableHTTPServerTransport({
+        sessionIdGenerator: undefined, // Stateless - no sessions
         enableJsonResponse: true,
-        onsessioninitialized: (id) => {
-          console.error(`Session initialized callback: ${id}`);
-        },
       });
 
-      // Store transport immediately with the known session ID
-      transports.set(newSessionId, transport);
-      console.error(`Stored transport for session: ${newSessionId}`);
-
-      // Clean up on close
-      transport.onclose = () => {
-        console.error(`Transport closed, removing session: ${newSessionId}`);
-        transports.delete(newSessionId);
-      };
-
-      // Connect to MCP server
+      // Connect to a fresh MCP server
       const server = createMcpServer();
       await server.connect(transport);
-      console.error("MCP server connected to transport");
-    } else if (sessionId && !transports.has(sessionId)) {
-      // Session ID provided but not found
-      console.error(`Session not found: ${sessionId}`);
-      res.status(404).json({ error: "Session not found" });
-      return;
-    } else {
-      // Invalid request
-      console.error("Invalid request - no session and not initialize");
-      res.status(400).json({ error: "Bad Request: No valid session" });
-      return;
-    }
+      console.error("MCP server connected");
 
-    // Handle the request
-    try {
+      // Handle the request
       await transport.handleRequest(req, res);
       console.error("Request handled successfully");
-      console.error("Transport session ID after handling:", transport.sessionId);
+
+      // Close transport after handling
+      await transport.close();
     } catch (error) {
       console.error("Error handling request:", error);
       if (!res.headersSent) {
-        res.status(500).json({ error: "Internal server error" });
+        res.status(500).json({
+          jsonrpc: "2.0",
+          error: { code: -32603, message: "Internal error" },
+          id: req.body?.id || null,
+        });
       }
     }
   });
 
-  // Handle GET for SSE stream (optional, for server-initiated messages)
-  app.get("/mcp", async (req, res) => {
-    console.error("GET /mcp received");
-    console.error("GET Headers:", JSON.stringify(req.headers));
-    const sessionId = req.headers["mcp-session-id"] as string | undefined;
-    console.error("Session ID from header:", sessionId);
-    console.error("Active sessions:", Array.from(transports.keys()));
-
-    if (!sessionId || !transports.has(sessionId)) {
-      console.error("Invalid or missing session ID for GET");
-      res.status(400).json({ error: "Invalid or missing session ID" });
-      return;
-    }
-
-    const transport = transports.get(sessionId)!;
-    try {
-      await transport.handleRequest(req, res);
-    } catch (error) {
-      console.error("Error handling SSE request:", error);
-      if (!res.headersSent) {
-        res.status(500).json({ error: "Internal server error" });
-      }
-    }
-  });
-
-  // Handle DELETE for session termination
-  app.delete("/mcp", async (req, res) => {
-    console.error("DELETE /mcp received");
-    const sessionId = req.headers["mcp-session-id"] as string | undefined;
-
-    if (!sessionId || !transports.has(sessionId)) {
-      res.status(400).json({ error: "Invalid or missing session ID" });
-      return;
-    }
-
-    const transport = transports.get(sessionId)!;
-    try {
-      await transport.handleRequest(req, res);
-      transports.delete(sessionId);
-    } catch (error) {
-      console.error("Error handling DELETE request:", error);
-      if (!res.headersSent) {
-        res.status(500).json({ error: "Internal server error" });
-      }
-    }
+  // GET not needed for stateless mode
+  app.get("/mcp", (_req, res) => {
+    res.status(405).json({ error: "Method not allowed - use POST" });
   });
 
   // CORS preflight
