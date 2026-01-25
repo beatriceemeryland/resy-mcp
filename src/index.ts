@@ -102,9 +102,28 @@ async function runHttpServer() {
     }
   });
 
-  // GET not needed for stateless mode
+  // GET endpoint for SSE stream (required by ChatGPT)
   app.get("/mcp", (_req, res) => {
-    res.status(405).json({ error: "Method not allowed - use POST" });
+    console.error("GET /mcp - opening SSE stream");
+
+    // Set SSE headers
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Connection", "keep-alive");
+
+    // Send initial comment to establish connection
+    res.write(": connected\n\n");
+
+    // Keep connection alive with periodic pings
+    const pingInterval = setInterval(() => {
+      res.write(": ping\n\n");
+    }, 30000);
+
+    // Clean up on close
+    _req.on("close", () => {
+      console.error("GET /mcp - SSE stream closed");
+      clearInterval(pingInterval);
+    });
   });
 
   // CORS preflight
