@@ -91,8 +91,12 @@ async function runHttpServer() {
       const newSessionId = crypto.randomUUID();
       console.error(`Generated session ID: ${newSessionId}`);
 
+      // Set session ID header in response
+      res.setHeader("Mcp-Session-Id", newSessionId);
+
       transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: () => newSessionId,
+        enableJsonResponse: true,
         onsessioninitialized: (id) => {
           console.error(`Session initialized callback: ${id}`);
         },
