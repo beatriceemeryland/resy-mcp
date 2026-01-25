@@ -68,14 +68,14 @@ async function runHttpServer() {
     // SSEServerTransport handles all headers and SSE protocol internally
     const transport = new SSEServerTransport("/messages", res);
 
-    // Generate a session ID and store the transport
-    const sessionId = Math.random().toString(36).substring(7);
-    transports.set(sessionId, transport);
+    // Store transport using its internal sessionId (sent to client in endpoint event)
+    transports.set(transport.sessionId, transport);
+    console.error(`SSE session created: ${transport.sessionId}`);
 
     // Handle client disconnect
     req.on("close", () => {
-      console.error(`SSE connection closed: ${sessionId}`);
-      transports.delete(sessionId);
+      console.error(`SSE connection closed: ${transport.sessionId}`);
+      transports.delete(transport.sessionId);
     });
 
     // Connect the server to this transport - this starts the SSE stream
