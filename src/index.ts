@@ -168,6 +168,15 @@ app.post("/messages", async (req, res) => {
   }
 });
 
+  // Root route for Render health checks
+  app.get("/", (_req, res) => {
+    res.json({
+      status: "ok",
+      name: "resy-mcp",
+      version: "1.0.0",
+    });
+  });
+
   // Health check endpoint
   app.get("/health", (_req, res) => {
     res.json({
