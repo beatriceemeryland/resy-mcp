@@ -33,8 +33,8 @@ interface StoredSearch {
   payload: SearchResult;
 }
 
-// TTL in milliseconds (15 minutes)
-const TTL_MS = 15 * 60 * 1000;
+// TTL in milliseconds (48 hours)
+const TTL_MS = 48 * 60 * 60 * 1000;
 
 // Cleanup interval (run every 5 minutes)
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
