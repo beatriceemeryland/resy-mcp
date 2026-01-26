@@ -90,8 +90,13 @@ export async function geocodeLocation(location: string): Promise<GeoLocation> {
     return KNOWN_LOCATIONS[normalizedLocation];
   }
 
-  // Try partial matching
-  for (const [key, value] of Object.entries(KNOWN_LOCATIONS)) {
+  // Try partial matching - sort by key length descending to prioritize longer/more specific matches
+  // This prevents "la" from matching "philadelphia" before "philadelphia" can match itself
+  const sortedEntries = Object.entries(KNOWN_LOCATIONS).sort(
+    (a, b) => b[0].length - a[0].length
+  );
+
+  for (const [key, value] of sortedEntries) {
     if (normalizedLocation.includes(key) || key.includes(normalizedLocation)) {
       return value;
     }
