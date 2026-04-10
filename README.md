@@ -5,7 +5,6 @@ An MCP (Model Context Protocol) server that integrates with Resy's API to search
 ## Features
 
 - **search_restaurants**: Search for restaurants by name/location with availability
-- **find_available_slots**: Find available reservation times at a specific restaurant
 - HTML carousel output with Resy branding
 - Dual transport support: stdio (for MCP Inspector/local) and HTTP/SSE (for remote access)
 
@@ -73,7 +72,10 @@ Used for remote access. Starts an Express server with SSE endpoints.
 **Endpoints:**
 - `GET /health` - Health check
 - `GET /sse` - SSE endpoint for MCP communication
-- `POST /messages` - Message handling endpoint
+- `POST /messages` - Message handling for SSE transport
+- `POST /mcp` - Streamable HTTP transport endpoint
+- `GET /ui/search?sid=<id>` - Interactive carousel UI for search results
+- `GET /api/search?sid=<id>` - JSON API for search results
 
 ### Stdio Mode
 
@@ -121,7 +123,7 @@ Search for restaurants with availability.
 - `party_size` (required): Number of guests (1-20)
 - `query` (optional): Search query for restaurant name or cuisine
 - `time_preference` (optional): Preferred time (e.g., "7pm", "dinner")
-- `limit` (optional): Max results (default: 9)
+- `limit` (optional): Max results (default: 7, max: 10)
 
 **Example:**
 ```json
@@ -130,25 +132,6 @@ Search for restaurants with availability.
   "date": "2026-02-14",
   "party_size": 2,
   "time_preference": "7pm"
-}
-```
-
-### find_available_slots
-
-Find available times at a specific restaurant.
-
-**Parameters:**
-- `venue_id` (required): Resy venue ID
-- `date` (required): Date in YYYY-MM-DD format
-- `party_size` (required): Number of guests (1-20)
-- `time_preference` (optional): Preferred time
-
-**Example:**
-```json
-{
-  "venue_id": 12345,
-  "date": "2026-02-14",
-  "party_size": 2
 }
 ```
 
